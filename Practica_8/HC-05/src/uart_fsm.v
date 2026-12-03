@@ -18,19 +18,15 @@ module uart_fsm(
     output reg [3:0] dp_reg = 4'b0000
 );
 
-    // Palabras de estado en los 4 displays de 7 segmentos (ver decoder.v)
-    localparam [15:0] WORD_TX   = 16'h1200, // "tX  " - Transmitiendo mensaje por TX
-                      WORD_IDLE = 16'h3456, // "IdLE" - En espera
-                      WORD_REC  = 16'h7680, // "rEC " - Grabando nuevo mensaje desde RX (con dp encendidos)
-                      WORD_PASS = 16'h9ABB, // "PASS" - Mensaje recibido y guardado correctamente
-                      WORD_ECO  = 16'h68C0, // "ECo " - Comando ECO recibido, reenviando mensaje por TX
-                      WORD_ERR  = 16'h6770; // "Err " - Error en recepcion RX o comando invalido
+    localparam [15:0] WORD_TX   = 16'h1200, // "tX  "
+                      WORD_IDLE = 16'h3456, // "IdLE" 
+                      WORD_REC  = 16'h7680, // "rEC " 
+                      WORD_PASS = 16'h9ABB, // "PASS"
+                      WORD_ECO  = 16'h68C0, // "ECo " 
+                      WORD_ERR  = 16'h6770; // "Err "
 
-    // Temporizadores @ 27 MHz
-    localparam [24:0] TX_SHOW_CLKS    = 25'd27_000_000; // ~1.0 s para mostrar "tX  " al iniciar
-    localparam [23:0] RX_TIMEOUT_CLKS = 24'd13_500_000; // ~0.5 s timeout de fin de mensaje RX
-
-    // Estados del detector del comando "ECO\r\n"
+    localparam [24:0] TX_SHOW_CLKS    = 25'd27_000_000; // ~1.0 s
+    localparam [23:0] RX_TIMEOUT_CLKS = 24'd13_500_000; // ~0.5 s
     localparam [2:0] ECO_IDLE = 3'd0,
                      ECO_E    = 3'd1,
                      ECO_EC   = 3'd2,
@@ -46,7 +42,6 @@ module uart_fsm(
     reg [24:0] tx_show_cnt    = TX_SHOW_CLKS;
     reg [23:0] rx_timeout_cnt = 24'd0;
 
-    // Multiplexor de direccion unica hacia memory (escritura RX o lectura TX)
     assign mem_address = (write_en || write_pulse) ? mem_wr_addr : address_tx;
     assign tx_clear    = rst || (tx_restart_cnt != 11'd0);
 
@@ -63,7 +58,7 @@ module uart_fsm(
             mem_data_in    <= 8'h00;
             msg_err        <= 1'b0;
             dp_reg         <= 4'b0000;
-            display_data   <= WORD_TX;      // Muestra "tX  " al enviar mensaje inicial
+            display_data   <= WORD_TX;
             eco_state      <= ECO_IDLE;
             tx_restart_cnt <= 11'd0;
             tx_show_cnt    <= TX_SHOW_CLKS;
@@ -76,42 +71,37 @@ module uart_fsm(
             if (tx_restart_cnt != 11'd0)
                 tx_restart_cnt <= tx_restart_cnt - 11'd1;
 
-            // Transicion automatica de "tX  " -> "IdLE" tras 1 segundo del envio inicial
             if (tx_show_cnt != 25'd0) begin
                 tx_show_cnt <= tx_show_cnt - 25'd1;
                 if (tx_show_cnt == 25'd1 && !write_en && (display_data == WORD_TX))
                     display_data <= WORD_IDLE;
             end
 
-            // 1) Activacion del modo de escritura al presionar btn_wr
             if (btn_wr_trig) begin
                 write_en       <= 1'b1;
                 read_en        <= 1'b0;
-                clear_msg      <= 1'b1;      // Limpia el registro mensaje antes de sobreescribir
+                clear_msg      <= 1'b1; 
                 wr_addr        <= 6'd0;
                 mem_wr_addr    <= 6'd0;
                 msg_err        <= 1'b0;
-                dp_reg         <= 4'b1111;   // Enciende los 4 puntos decimales (dp)
-                display_data   <= WORD_REC;  // Muestra "rEC " mientras espera/graba RX
+                dp_reg         <= 4'b1111;
+                display_data   <= WORD_REC;
                 eco_state      <= ECO_IDLE;
                 tx_show_cnt    <= 25'd0;
                 rx_timeout_cnt <= 24'd0;
             end
-            // 2) Modo Escritura activo: almacena mensaje desde RX hasta recibir \r, \n o timeout (0.5s)
+
             else if (write_en) begin
                 if (rx_byte_ready) begin
                     rx_timeout_cnt <= 24'd0;
 
                     if (rx_error) begin
-                        // Error de trama UART (Start/Stop bit invalido)
                         dp_reg       <= 4'b0000;
                         write_en     <= 1'b0;
                         read_en      <= 1'b1;
                         display_data <= WORD_ERR;
                     end
                     else if (payload_rx == 8'h0A || payload_rx == 8'h0D) begin
-                        // Si es un \n o \r al inicio antes de recibir texto, lo ignora;
-                        // si ya se recibieron caracteres, cierra el mensaje con exito
                         if (wr_addr > 6'd0) begin
                             mem_wr_addr  <= wr_addr;
                             mem_data_in  <= 8'h0A;
@@ -130,7 +120,6 @@ module uart_fsm(
                             wr_addr     <= wr_addr + 6'd1;
                         end
                         else begin
-                            // Desbordamiento de buffer (>62 caracteres)
                             mem_wr_addr  <= 6'd62;
                             mem_data_in  <= 8'h0A;
                             write_pulse  <= 1'b1;
@@ -145,7 +134,6 @@ module uart_fsm(
                     end
                 end
                 else if (wr_addr > 6'd0) begin
-                    // Timeout de 0.5 s tras el ultimo caracter recibido (por si la terminal no envia \r\n)
                     if (rx_timeout_cnt < RX_TIMEOUT_CLKS) begin
                         rx_timeout_cnt <= rx_timeout_cnt + 24'd1;
                     end
@@ -161,7 +149,6 @@ module uart_fsm(
                     end
                 end
             end
-            // 3) Modo Lectura: escucha el comando "ECO\r\n" (o "ECO" con timeout) en RX
             else begin
                 if (rx_byte_ready) begin
                     rx_timeout_cnt <= 24'd0;
@@ -204,7 +191,7 @@ module uart_fsm(
                                 if (payload_rx == 8'h0D) begin // '\r'
                                     eco_state <= ECO_CR;
                                 end
-                                else if (payload_rx == 8'h0A) begin // '\n' directo ("ECO\n")
+                                else if (payload_rx == 8'h0A) begin
                                     eco_state      <= ECO_IDLE;
                                     read_en        <= 1'b1;
                                     tx_restart_cnt <= 11'd1024;
@@ -214,7 +201,7 @@ module uart_fsm(
                                     eco_state <= ECO_BAD;
                             end
                             ECO_CR: begin
-                                if (payload_rx == 8'h0A) begin // '\n' completando "ECO\r\n"
+                                if (payload_rx == 8'h0A) begin
                                     eco_state      <= ECO_IDLE;
                                     read_en        <= 1'b1;
                                     tx_restart_cnt <= 11'd1024;
@@ -236,7 +223,6 @@ module uart_fsm(
                     end
                 end
                 else if (eco_state != ECO_IDLE) begin
-                    // Timeout de 0.5 s si la terminal envio "ECO" o un comando sin salto de linea
                     if (rx_timeout_cnt < RX_TIMEOUT_CLKS) begin
                         rx_timeout_cnt <= rx_timeout_cnt + 24'd1;
                     end

@@ -1,24 +1,19 @@
 `timescale 1ns / 1ps
 module UART(    
-    input wire clk,                 // Reloj 27 MHz (Pin 4)
-    input wire rst,                 // Reset al mensaje original (Boton S1, Pin 88)
-    input wire btn_wr,              // Bandera para sobreescribir mensaje por RX (Boton S2, Pin 87)
-    input wire [7:0] dip_switch,    // 8 DIP Switch
-    input wire rx,                  // Receptor UART (Pin 71)
-    output wire tx,                 // Transmisor UART (Pin 72)
-    output wire [3:0] an,           // Control de anodos (4 displays)
-    output wire [6:0] seg,          // Segmentos a-g
-    output wire dp                  // Punto decimal (dp)
+    input wire clk,                
+    input wire rst,              
+    input wire btn_wr,           
+    input wire [7:0] dip_switch,   
+    input wire rx,             
+    output wire tx,            
+    output wire [3:0] an,       
+    output wire [6:0] seg,       
+    output wire dp               
 );
     
-    // Codigos de recepcion hacia los 4 displays de 7 segmentos:
-    // 16'h0000 = En espera / inicio
-    // 16'h0001 = Recepcion correcta (OK)
-    // 16'hEEEE = Error en la recepcion de datos
     wire [15:0] display_data_w;
     wire [3:0]  dp_w;
 
-    // Señales de Baud Rate y TX
     wire delay_w;
     wire delay_rx_w;
     wire end_char_w;
@@ -27,7 +22,6 @@ module UART(
     wire [9:0] data_w;
     wire tx_clear_w;
 
-    // Señales internas para RX
     wire [5:0] address_rx_w;
     wire end_char_rx_w;
     wire shift_en_rx_w;
@@ -36,11 +30,9 @@ module UART(
     wire [7:0] payload_rx_w;
     wire rx_error_w;
 
-    // Señales de detectores de flanco
     wire btn_wr_trig_w;
     wire rx_byte_ready_w;
 
-    // Señales de control hacia el modulo unificado de memoria
     wire       read_en_w;
     wire       write_en_w;
     wire       write_pulse_w;

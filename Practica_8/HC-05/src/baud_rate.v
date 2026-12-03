@@ -40,11 +40,7 @@ module baud_rate(
     always @(posedge clk) begin
         delay <= (c == nclks);
     end
-
-    // Divisor de reloj para RX:
-    // En reposo (rx_idle=1 y rx=1) se mantiene precargado a mitad de bit (nclks/2).
-    // Al caer rx=0 (bit de Start), cuenta medio bit hasta el centro del Start bit,
-    // y luego cuenta periodos completos (0..nclks) al centro de cada bit de datos y Stop.
+    
     always @(posedge clear or posedge clk) begin
         if (clear)
             c_rx <= nclks / 2;

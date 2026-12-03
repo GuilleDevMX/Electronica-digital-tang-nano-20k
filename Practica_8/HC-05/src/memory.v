@@ -11,7 +11,7 @@ module memory(
     output reg [9:0] data
 );
 
-    // Configuracion 8N1 (LSB sale primero por tx)
+    // Configuracion 8N1
     localparam STOP_BIT  = 1'b1;
     localparam START_BIT = 1'b0;
 

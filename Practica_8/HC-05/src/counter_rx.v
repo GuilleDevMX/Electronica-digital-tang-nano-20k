@@ -14,7 +14,6 @@ module counter_rx(
     assign rx_idle  = (counter == 6'd0);
     assign last_bit = (counter == 6'd9);
 
-    // Habilita la captura de los 10 bits de la trama (1 Start + 8 Datos + 1 Stop: cuentas 0 a 9)
     assign shift_en = (counter == 6'd0) ? (rx == 1'b0) : (counter <= 6'd9);
 
     always @(posedge pulse or posedge clear) begin

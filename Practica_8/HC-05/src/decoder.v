@@ -2,7 +2,6 @@ module bcd_to_7seg (
     input wire [3:0] bcd,
     output reg [6:0] seg // seg = {g, f, e, d, c, b, a}
 );
-    // Diccionario de letras para desplegar palabras de estado TX/RX en 4 displays:
     // "tX  " = 16'h1200
     // "IdLE" = 16'h3456
     // "rEC " = 16'h7680

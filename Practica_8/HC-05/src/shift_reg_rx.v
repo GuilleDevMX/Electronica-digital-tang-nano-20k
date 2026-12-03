@@ -13,7 +13,6 @@ module shift_reg_rx(
     reg [9:0] tmp = 10'b1111111111;
     reg [9:0] data_rx = 10'b1111111111;
 
-    // Registro de corrimiento Serie-a-Paralelo (SIPO) de 10 bits
     always @(posedge clear or posedge clk) begin
         if (clear) begin
             tmp <= 10'b1111111111;
@@ -26,10 +25,7 @@ module shift_reg_rx(
             end
         end
     end
-
-    // Dato ASCII de 8 bits recibido (sin bit de Start ni bit de Stop)
+    
     assign payload_rx = data_rx[8:1];
-
-    // Error de trama UART 8N1: Start bit (bit 0) debe ser 0 y Stop bit (bit 9) debe ser 1
     assign rx_error = (data_rx[0] != 1'b0) || (data_rx[9] != 1'b1);
 endmodule
